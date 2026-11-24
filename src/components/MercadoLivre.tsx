@@ -218,7 +218,9 @@ function ImportarAnuncios({ onClose, onImportou }: { onClose: () => void; onImpo
 export function PendentesML({ onImportou }: { onImportou: () => void }) {
   const toast = useToast()
   const { podeEditar } = useAuth()
-  const lista = useLoad<Pendente[]>(() => supabase.from('ml_pendente').select('*').eq('resolvido', false).order('criado_em', { ascending: false }), [])
+  // Só pedidos dos últimos 10 dias: os muito antigos ficam guardados, mas fora da lista
+  const desde = new Date(Date.now() - 10 * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+  const lista = useLoad<Pendente[]>(() => supabase.from('ml_pendente').select('*').eq('resolvido', false).gte('resumo->>data', desde).order('criado_em', { ascending: false }), [])
   const [aberto, setAberto] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [ligar, setLigar] = useState<{ alvo: Alvo; pedido: Pendente } | null>(null)
@@ -244,7 +246,7 @@ export function PendentesML({ onImportou }: { onImportou: () => void }) {
   return (
     <>
       <button onClick={() => setAberto(true)} className="mb-4 flex w-full items-center justify-between gap-3 rounded-box border border-led/50 bg-led/10 px-4 py-3 text-left text-sm hover:bg-led/15">
-        <span><b>{n} venda(s) do Mercado Livre para conferir.</b> <span className="text-muted">Não entraram sozinhas: veja o motivo e resolva.</span></span>
+        <span><b>{n} venda(s) do Mercado Livre para conferir.</b> <span className="text-muted">Dos últimos 10 dias, não entraram sozinhas: veja o motivo e resolva.</span></span>
         <span className="font-medium text-ledink">Ver</span>
       </button>
       <Modal open={aberto} onClose={() => setAberto(false)} title="Vendas do Mercado Livre para conferir" wide
