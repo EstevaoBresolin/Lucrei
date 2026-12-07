@@ -258,3 +258,79 @@ export async function avisarPergunta(db: SupabaseClient, empresa: string, questi
   ])
   return 'avisada'
 }
+
+// ---------------------------------------------------------------------
+// Envios: o que embalar e o que deixar pronto em cada dia
+// ---------------------------------------------------------------------
+// No ML cada envio tem a data em que a etiqueta é liberada (lead_time.buffering: é o dia de postar)
+// e, nos itens com prazo de fabricação, a data em que precisam estar prontos (manufacturing_ending_date).
+const JA_FOI = new Set(['picked_up', 'dropped_off', 'in_hub', 'authorized_by_carrier', 'in_packing_list', 'in_warehouse'])
+const TIPO_LOGISTICA: Record<string, string> = { xd_drop_off: 'Agência', drop_off: 'Agência', cross_docking: 'Coleta', self_service: 'Flex' }
+
+async function emLotes<T, R>(lista: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = []
+  for (let i = 0; i < lista.length; i += n) out.push(...(await Promise.all(lista.slice(i, i + n).map(fn))))
+  return out
+}
+
+export async function listarEnvios(db: SupabaseClient, empresa: string) {
+  const { data: c } = await db.from('ml_conta').select('ml_user_id').eq('empresa_id', empresa).maybeSingle()
+  if (!c?.ml_user_id) throw new Error('Mercado Livre não conectado')
+
+  // Pedidos pagos dos últimos 60 dias que ainda não foram entregues
+  const desde = new Date(Date.now() - 60 * 864e5).toISOString()
+  const pedidos: any[] = []
+  for (let offset = 0; offset < 400; offset += 50) {
+    const r = await ml(db, empresa, `/orders/search?seller=${c.ml_user_id}&order.status=paid&order.date_created.from=${encodeURIComponent(desde)}&sort=date_desc&limit=50&offset=${offset}`)
+    pedidos.push(...(r.results ?? []))
+    if ((r.results ?? []).length < 50 || offset + 50 >= (r.paging?.total ?? 0)) break
+  }
+  const porEnvio = new Map<number, any[]>()
+  for (const o of pedidos) {
+    const sid = Number(o.shipping?.id)
+    if (!sid || !(o.tags ?? []).includes('not_delivered')) continue
+    porEnvio.set(sid, [...(porEnvio.get(sid) ?? []), o])
+  }
+
+  // Nome do produto ligado a cada anúncio (para somar "o que embalar")
+  const { data: anuncios } = await db.from('ml_anuncio').select('anuncio, variacao, quantidade, produto:produto_id(nome)').eq('empresa_id', empresa)
+  const produtoDe = (mlb: string, variacao: number | null) => {
+    const l = (anuncios ?? []).filter((a: any) => a.anuncio === 'MLB' + digitos(mlb))
+    return (variacao != null ? l.find((a: any) => Number(a.variacao) === variacao) : null) ?? l.find((a: any) => a.variacao == null) ?? (l.length === 1 ? l[0] : null)
+  }
+
+  const envios = await emLotes([...porEnvio.entries()], 8, async ([sid, ords]) => {
+    let s: any
+    try { s = await ml(db, empresa, `/shipments/${sid}`) } catch { return null }
+    if (!['pending', 'handling', 'ready_to_ship'].includes(s.status)) return null
+    if (JA_FOI.has(s.substatus) || s.logistic?.type === 'fulfillment') return null
+    const lt = s.lead_time ?? {}
+    const postarAte = lt.estimated_delivery_time?.pay_before ?? null
+    const fim = ords.map((o) => o.manufacturing_ending_date).filter(Boolean).sort().at(-1) ?? null
+    const fabricando = s.substatus === 'manufacturing' || (fim && new Date(fim).getTime() > Date.now())
+    // Em fabricação sem etiqueta agendada: o ML só define o dia de envio depois que fica pronto
+    const enviarEm = lt.buffering?.date ? String(lt.buffering.date).slice(0, 10) : !fabricando && postarAte ? dataBR(postarAte) : null
+    return {
+      envio: sid,
+      pedidos: ords.map((o) => o.id),
+      comprador: ords[0]?.buyer?.nickname ?? null,
+      status: s.status, substatus: s.substatus ?? null,
+      etapa: fabricando ? 'fabricando' : s.status === 'ready_to_ship' ? (s.substatus === 'printed' ? 'impressa' : 'etiqueta') : 'aguardando',
+      enviar_em: enviarEm,
+      postar_ate: postarAte && enviarEm && dataBR(postarAte) === enviarEm ? postarAte : null,
+      pronto_ate: fabricando && fim ? fim : null,
+      entrega_prevista: lt.estimated_delivery_time?.date ? String(lt.estimated_delivery_time.date).slice(0, 10) : null,
+      logistica: TIPO_LOGISTICA[s.logistic?.type] ?? s.logistic?.type ?? null,
+      itens: ords.flatMap((o) => (o.order_items ?? []).map((i: any) => {
+        const vid = i.item?.variation_id ? Number(i.item.variation_id) : null
+        const p: any = produtoDe(i.item?.id ?? '', vid)
+        return {
+          titulo: i.item?.title ?? '', mlb: i.item?.id ?? '', qtd: Number(i.quantity ?? 1),
+          variacao: (i.item?.variation_attributes ?? []).map((a: any) => a.value_name).filter(Boolean).join(' · ') || null,
+          produto: p?.produto?.nome ?? null, unidades: Number(i.quantity ?? 1) * Number(p?.quantidade ?? 1),
+        }
+      })),
+    }
+  })
+  return envios.filter(Boolean).sort((a: any, b: any) => String(a.enviar_em).localeCompare(String(b.enviar_em)))
+}

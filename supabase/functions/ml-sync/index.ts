@@ -1,7 +1,7 @@
 // Ações chamadas pelo sistema (usuário logado), sempre na empresa atual dele:
 // link de conexão, sincronizar pedidos, reimportar um pedido e listar anúncios para importar.
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { admin, APP_ID, atualizarLiberacao, cors, importarPedido, json, listarAnuncios, ml, REDIRECT_URI, salvarTokens, trocarToken } from '../_shared/ml.ts'
+import { admin, APP_ID, atualizarLiberacao, cors, importarPedido, json, listarAnuncios, listarEnvios, ml, REDIRECT_URI, salvarTokens, trocarToken } from '../_shared/ml.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
@@ -46,6 +46,8 @@ Deno.serve(async (req) => {
     if (acao === 'importar' && order_id) return json({ resultado: await importarPedido(db, empresa, Number(order_id)) })
 
     if (acao === 'listar_anuncios') return json({ anuncios: await listarAnuncios(db, empresa) })
+
+    if (acao === 'envios') return json({ envios: await listarEnvios(db, empresa), gerado_em: new Date().toISOString() })
 
     if (acao === 'sincronizar') {
       const { data: c } = await db.from('ml_conta').select('ml_user_id').eq('empresa_id', empresa).maybeSingle()

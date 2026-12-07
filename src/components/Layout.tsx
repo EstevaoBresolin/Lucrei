@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, ShoppingCart, Boxes, Package, Hammer, Truck, Settings, LogOut, Plus, Wallet, Users, MoreHorizontal, Layers, UserCircle, Landmark, CreditCard, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, ShoppingCart, Boxes, Package, Hammer, Truck, Settings, LogOut, Plus, Wallet, Users, MoreHorizontal, Layers, UserCircle, Landmark, CreditCard, ShieldCheck, PackageCheck } from 'lucide-react'
 import MinhaConta from './MinhaConta'
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -11,6 +11,7 @@ type Item = { to: string; label: string; icon: typeof Boxes; end?: boolean; admi
 const nav: Item[] = [
   { to: '/', label: 'Painel', icon: LayoutDashboard, end: true },
   { to: '/vendas', label: 'Vendas', icon: ShoppingCart },
+  { to: '/envios', label: 'Envios', icon: PackageCheck, modulo: 'mercado_livre' },
   { to: '/estoque', label: 'Estoque', icon: Boxes },
   { to: '/produtos', label: 'Produtos', icon: Package },
   { to: '/producao', label: 'Produção', icon: Hammer, modulo: 'producao' },

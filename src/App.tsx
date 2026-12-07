@@ -18,6 +18,7 @@ import Financas from './pages/Financas'
 import Config from './pages/Config'
 import Assinatura from './pages/Assinatura'
 import Admin from './pages/Admin'
+import Envios from './pages/Envios'
 import Landing from './pages/Landing'
 import { Privacidade, Termos } from './pages/Termos'
 import { AceitarTermos, Convite, CriarEmpresa, conviteGuardado } from './pages/Onboarding'
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="vendas" element={<Vendas />} />
         <Route path="vendas/nova" element={<NovaVenda />} />
         <Route path="vendas/:id" element={<VendaDetalhe />} />
+        {modulo('mercado_livre') && <Route path="envios" element={<Envios />} />}
         <Route path="produtos" element={<Produtos />} />
         <Route path="produtos/:id" element={<ProdutoDetalhe />} />
         <Route path="estoque" element={<Estoque />} />
