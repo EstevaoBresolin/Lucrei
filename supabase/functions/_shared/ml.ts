@@ -293,7 +293,11 @@ export async function listarEnvios(db: SupabaseClient, empresa: string) {
   }
 
   // Nome do produto ligado a cada anúncio (para somar "o que embalar")
-  const { data: anuncios } = await db.from('ml_anuncio').select('anuncio, variacao, quantidade, produto:produto_id(nome)').eq('empresa_id', empresa)
+  // (a ligação anúncio → produto usa chave composta; buscar os nomes à parte é mais seguro que o embed)
+  const { data: anuncios } = await db.from('ml_anuncio').select('anuncio, variacao, quantidade, produto_id').eq('empresa_id', empresa)
+  const ids = [...new Set((anuncios ?? []).map((a: any) => a.produto_id))]
+  const { data: prods } = ids.length ? await db.from('produto').select('id, nome').eq('empresa_id', empresa).in('id', ids) : { data: [] }
+  const nomeProduto = new Map((prods ?? []).map((p: any) => [p.id, p.nome]))
   const produtoDe = (mlb: string, variacao: number | null) => {
     const l = (anuncios ?? []).filter((a: any) => a.anuncio === 'MLB' + digitos(mlb))
     return (variacao != null ? l.find((a: any) => Number(a.variacao) === variacao) : null) ?? l.find((a: any) => a.variacao == null) ?? (l.length === 1 ? l[0] : null)
@@ -327,7 +331,7 @@ export async function listarEnvios(db: SupabaseClient, empresa: string) {
         return {
           titulo: i.item?.title ?? '', mlb: i.item?.id ?? '', qtd: Number(i.quantity ?? 1),
           variacao: (i.item?.variation_attributes ?? []).map((a: any) => a.value_name).filter(Boolean).join(' · ') || null,
-          produto: p?.produto?.nome ?? null, unidades: Number(i.quantity ?? 1) * Number(p?.quantidade ?? 1),
+          produto: (p && nomeProduto.get(p.produto_id)) ?? null, unidades: Number(i.quantity ?? 1) * Number(p?.quantidade ?? 1),
         }
       })),
     }

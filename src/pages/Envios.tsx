@@ -113,7 +113,7 @@ export default function Envios() {
 
           {atrasados.length > 0 && (
             <Panel className="mb-4 border-bad/40" title={<span className="flex items-center gap-2 text-bad"><AlertTriangle size={17} /> Atrasados: já era para ter postado ({atrasados.length})</span>}>
-              <div className="p-4"><Lista envios={atrasados} mostrar="enviar" /></div>
+              <div className="p-4"><Lista envios={atrasados} mostrar="atrasado" /></div>
             </Panel>
           )}
 
@@ -152,9 +152,11 @@ function Bloco({ icone, titulo, detalhe, envios, mostrar, vazio, tom }: { icone:
       <h3 className={`mb-2 flex flex-wrap items-center gap-x-2 font-semibold ${tom === 'warn' ? 'text-warn' : ''}`}>{icone}{titulo}{detalhe && <span className="text-sm font-normal text-muted">· {detalhe}</span>}</h3>
       {!envios.length ? <p className="text-sm text-muted">{vazio}</p> : (
         <>
-          <ul className="mb-3 rounded-box bg-line/30 px-3 py-2 text-sm">
-            {soma.map(([nome, n]) => <li key={nome} className="flex gap-2"><span className="num w-8 shrink-0 font-semibold">{n}×</span><span className="min-w-0">{nome}</span></li>)}
-          </ul>
+          <div className="mb-3 rounded-box bg-line/30 px-3 py-2 text-sm">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{mostrar === 'pronto' ? 'Total para terminar' : 'Total para separar'}</p>
+            <ul>{soma.map(([nome, n]) => <li key={nome} className="flex gap-2"><span className="num w-8 shrink-0 font-semibold">{n}×</span><span className="min-w-0">{nome}</span></li>)}</ul>
+          </div>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Pedidos</p>
           <Lista envios={envios} mostrar={mostrar} />
         </>
       )}
@@ -162,7 +164,7 @@ function Bloco({ icone, titulo, detalhe, envios, mostrar, vazio, tom }: { icone:
   )
 }
 
-function Lista({ envios, mostrar }: { envios: Envio[]; mostrar: 'enviar' | 'pronto' }) {
+function Lista({ envios, mostrar }: { envios: Envio[]; mostrar: 'enviar' | 'pronto' | 'atrasado' }) {
   return (
     <ul className="divide-y divide-line text-sm">
       {envios.map((e) => (
@@ -176,12 +178,15 @@ function Lista({ envios, mostrar }: { envios: Envio[]; mostrar: 'enviar' | 'pron
             {e.etapa !== 'aguardando' && <Badge tone={ETAPA[e.etapa].tom}>{ETAPA[e.etapa].nome}</Badge>}
           </div>
           <p className="mt-0.5 text-xs text-muted">
-            {mostrar === 'pronto'
-              ? (e.enviar_em ? <>Envia em <b className="text-ink">{ddmm(e.enviar_em)}</b></> : 'Dia de envio: o ML define quando ficar pronto')
-              : e.pronto_ate && e.etapa === 'fabricando' ? <>Fica pronto em {ddmm(diaDe(e.pronto_ate))}</> : e.enviar_em ? <>Postar em {ddmm(e.enviar_em)}{e.postar_ate && ` até ${hora(e.postar_ate)}`}</> : null}
-            {e.logistica && <> · {e.logistica}</>}
-            {e.comprador && <> · {e.comprador}</>}
-            {' · '}<a href={`https://www.mercadolivre.com.br/vendas/${e.pedidos[0]}/detalhe`} target="_blank" rel="noreferrer" className="underline">pedido {e.pedidos[0]}</a>
+            {[
+              mostrar === 'pronto'
+                ? (e.enviar_em ? <>Envia em <b className="text-ink">{ddmm(e.enviar_em)}</b></> : 'Dia de envio: o ML define quando ficar pronto')
+                : e.pronto_ate && e.etapa === 'fabricando' ? <>Fica pronto em {ddmm(diaDe(e.pronto_ate))}</>
+                : mostrar === 'atrasado' && e.enviar_em ? <>Era para postar em {ddmm(e.enviar_em)}</>
+                : e.postar_ate ? <>Postar até {hora(e.postar_ate)}</> : null,
+              e.logistica, e.comprador,
+              <a href={`https://www.mercadolivre.com.br/vendas/${e.pedidos[0]}/detalhe`} target="_blank" rel="noreferrer" className="underline">pedido {e.pedidos[0]}</a>,
+            ].filter(Boolean).map((t, k) => <span key={k}>{k > 0 && ' · '}{t}</span>)}
           </p>
         </li>
       ))}
