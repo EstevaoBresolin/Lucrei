@@ -310,3 +310,79 @@ create policy garimpo_rodada_sel on garimpo_rodada for select using (empresa_id 
 revoke all on garimpo_busca, garimpo_email_lido, garimpo_rodada from anon;
 revoke insert, update, delete, truncate, references, trigger on garimpo_busca, garimpo_rodada from authenticated;
 revoke all on garimpo_email_lido from authenticated;
+
+-- ---------- Robô no Supabase (pg_cron + edge function garimpo-robo) ----------
+-- Robô do garimpo dentro do Supabase (edge function garimpo-robo chamada pelo pg_cron).
+create extension if not exists pg_cron with schema pg_catalog;
+
+-- catálogo enviado ao Claude em lote (Message Batches) e esperando o resultado
+alter table garimpo_catalogo drop constraint garimpo_catalogo_status_check,
+  add constraint garimpo_catalogo_status_check check (status in ('pendente','lendo','lido','erro')),
+  add column lote_llm text;
+
+alter table garimpo_config add column email_usuario text;
+
+-- Senha de app do Gmail de cada empresa fica no Vault (criptografada), nunca numa tabela.
+create or replace function garimpo_salvar_email(p_usuario text, p_senha text) returns void
+language plpgsql security definer set search_path = public, vault as $$
+declare v_emp uuid := empresa_atual(); v_nome text; v_id uuid;
+begin
+  if v_emp is null or not is_admin() then raise exception 'Sem permissão'; end if;
+  if coalesce(trim(p_usuario), '') = '' then raise exception 'Informe o e-mail'; end if;
+  v_nome := 'garimpo_email_' || v_emp;
+  if coalesce(p_senha, '') <> '' then
+    select id into v_id from vault.secrets where name = v_nome;
+    if v_id is null then
+      perform vault.create_secret(replace(p_senha, ' ', ''), v_nome, 'Senha de app do Gmail do garimpo');
+    else
+      perform vault.update_secret(v_id, replace(p_senha, ' ', ''));
+    end if;
+  end if;
+  insert into garimpo_config (empresa_id, email_usuario) values (v_emp, lower(trim(p_usuario)))
+    on conflict (empresa_id) do update set email_usuario = excluded.email_usuario;
+end $$;
+
+create or replace function garimpo_remover_email() returns void
+language plpgsql security definer set search_path = public, vault as $$
+declare v_emp uuid := empresa_atual();
+begin
+  if v_emp is null or not is_admin() then raise exception 'Sem permissão'; end if;
+  delete from vault.secrets where name = 'garimpo_email_' || v_emp;
+  update garimpo_config set email_usuario = null where empresa_id = v_emp;
+end $$;
+
+create or replace function garimpo_email_configurado() returns boolean
+language sql stable security definer set search_path = public, vault as $$
+  select is_leitor() and exists (select 1 from vault.secrets where name = 'garimpo_email_' || empresa_atual())
+$$;
+
+-- Só o servidor lê a senha
+create or replace function garimpo_credencial_email(p_empresa uuid) returns table (usuario text, senha text)
+language sql stable security definer set search_path = public, vault as $$
+  select c.email_usuario, s.decrypted_secret
+    from garimpo_config c join vault.decrypted_secrets s on s.name = 'garimpo_email_' || c.empresa_id
+   where c.empresa_id = p_empresa and c.email_usuario is not null
+$$;
+
+revoke execute on function garimpo_salvar_email(text, text), garimpo_remover_email(), garimpo_email_configurado(),
+  garimpo_credencial_email(uuid) from public, anon;
+revoke execute on function garimpo_credencial_email(uuid) from authenticated;
+grant execute on function garimpo_salvar_email(text, text), garimpo_remover_email(), garimpo_email_configurado() to authenticated;
+grant execute on function garimpo_credencial_email(uuid) to service_role;
+
+-- Token que o pg_cron manda para a função (gere o seu: select vault.create_secret('<token aleatório>', 'garimpo_cron_token');)
+create or replace function garimpo_token_cron() returns text
+language sql stable security definer set search_path = public, vault as $$
+  select decrypted_secret from vault.decrypted_secrets where name = 'garimpo_cron_token'
+$$;
+revoke execute on function garimpo_token_cron() from public, anon, authenticated;
+grant execute on function garimpo_token_cron() to service_role;
+
+-- Agendamento: a cada 10 min, das 7h às 22h de Brasília (10h–00h UTC)
+-- select cron.schedule('garimpo-robo', '*/10 0,10-23 * * *', $$
+--   select net.http_post(
+--     url := 'https://<projeto>.supabase.co/functions/v1/garimpo-robo',
+--     headers := jsonb_build_object('Content-Type', 'application/json',
+--       'x-garimpo-token', (select decrypted_secret from vault.decrypted_secrets where name = 'garimpo_cron_token')),
+--     body := '{}'::jsonb, timeout_milliseconds := 10000);
+-- $$);

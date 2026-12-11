@@ -67,8 +67,10 @@ garimpo margem 20.83 44.90
 
 ## Piloto automático (sem você ir atrás)
 
-`garimpo nuvem autopiloto` faz a rodada inteira sozinho, e o workflow `.github/workflows/garimpo.yml`
-do repositório Lucrei roda isso todo dia às 07:17. Em cada rodada:
+> No Apura, o piloto automático roda no próprio Supabase (edge function `garimpo-robo` + pg_cron).
+> O comando abaixo é a versão local, útil para testar ou rodar numa máquina sua.
+
+`garimpo nuvem autopiloto` faz a rodada inteira sozinho. Em cada rodada:
 
 1. **Busca fornecedores** na web (rodízio das consultas dos nichos: as feitas há mais tempo primeiro).
 2. **Baixa catálogos publicados** nos sites (PDF/planilha/Google Drive com cara de catálogo ou tabela).

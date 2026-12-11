@@ -66,6 +66,13 @@ const ROTULOS: [string, string][] = [
 ]
 
 function Robo({ config, ajustes }: { config: GarimpoConfig; ajustes: () => void }) {
+  const toast = useToast()
+  const { podeEditar } = useAuth()
+  async function rodarAgora() {
+    const { error } = await supabase.functions.invoke('garimpo-robo', { body: {} })
+    if (error) return toast(erroMsg(error), 'bad')
+    toast('O robô começou. Em 2 minutos, recarregue a página para ver o resultado.')
+  }
   const { data } = useLoad<Rodada[]>(() => supabase.from('garimpo_rodada').select('*').order('inicio', { ascending: false }).limit(1), [])
   const r = data?.[0]
   const pendentes = useLoad<{ id: string }[]>(() => supabase.from('garimpo_mensagem').select('id').eq('status', 'pendente').limit(200), [])
@@ -84,8 +91,9 @@ function Robo({ config, ajustes }: { config: GarimpoConfig; ajustes: () => void 
         <Bot size={20} className="text-ledink" />
         <b>Piloto automático ligado</b>
         <span className="text-muted">
-          {!r ? '· a primeira rodada acontece no próximo horário agendado (07:17)' : r.fim ? `· última rodada ${dataHoraBR(r.inicio)}` : `· rodando agora (começou ${dataHoraBR(r.inicio)})`}
+          {r ? `· última passada ${dataHoraBR(r.fim ?? r.inicio)} (a cada 10 min, das 7h às 22h)` : '· trabalha a cada 10 minutos, das 7h às 22h'}
         </span>
+        {podeEditar && <Button size="sm" variant="ghost" className="ml-auto" onClick={rodarAgora}><RefreshCw size={14} /> Rodar agora</Button>}
         {config.envio_automatico ? <Badge tone="good">envia sozinho até {config.limite_envios_dia}/dia</Badge> : <Badge tone="warn">pedidos esperam sua aprovação</Badge>}
       </div>
       {r && (
@@ -93,7 +101,7 @@ function Robo({ config, ajustes }: { config: GarimpoConfig; ajustes: () => void 
           {itens.length ? itens.map(([k, l]) => <Badge key={k} tone={k === 'oportunidades' ? 'good' : 'led'}>{r.resumo[k]} {l}</Badge>) : <span className="text-muted">Nada novo nesta rodada.</span>}
         </div>
       )}
-      {nPend > 0 && <p className="mt-2 text-muted">{nPend === 1 ? '1 mensagem espera' : `${nPend} mensagens esperam`} você na aba Mensagens (WhatsApp sem API ou envio automático desligado).</p>}
+      {nPend > 0 && <p className="mt-2 text-muted">{nPend === 1 ? '1 mensagem espera' : `${nPend} mensagens esperam`} na aba Mensagens: WhatsApp (peça ao Claude para mandar pelo seu WhatsApp Web, ou toque em cada uma) e e-mails para aprovar, se o envio automático estiver desligado.</p>}
       {r?.erros?.map((e) => <p key={e} className="mt-1.5 flex items-start gap-1.5 text-warn"><AlertTriangle size={14} className="mt-0.5 shrink-0" />{e}</p>)}
     </div>
   )
@@ -265,19 +273,19 @@ function Catalogos({ verItens }: { verItens: (id: string) => void }) {
     toast('Catálogo excluído.'); recarregar()
   }
 
-  const pendentes = (data ?? []).filter((c) => c.status === 'pendente').length
+  const pendentes = (data ?? []).filter((c) => c.status === 'pendente' || c.status === 'lendo').length
   return (
     <div className="flex flex-col gap-4">
       {pendentes > 0 && (
         <p className="rounded-box bg-line/50 px-3 py-2 text-sm text-muted">
-          {pendentes === 1 ? '1 catálogo aguarda' : `${pendentes} catálogos aguardam`} leitura. Quem lê os PDFs é o worker do garimpo (<code>garimpo nuvem ler</code>);
-          se ele estiver agendado, os itens aparecem sozinhos.
+          {pendentes === 1 ? '1 catálogo está' : `${pendentes} catálogos estão`} na fila de leitura. O robô manda para o Claude ler na próxima passada
+          (a cada 10 minutos) e os itens aparecem aqui em alguns minutos.
         </p>
       )}
       <ErrorBox msg={erro} />
       <Panel title="Catálogos recebidos" actions={podeEditar && <Button size="sm" variant="primary" onClick={() => { setErr(null); setAberto(true) }}><FileUp size={16} /> Enviar catálogo</Button>}>
         {carregando ? <Loading /> : !data?.length ? (
-          <Empty title="Nenhum catálogo ainda">Envie o PDF ou a planilha de preços que o fornecedor mandou. Os que chegam por e-mail entram sozinhos pelo worker.</Empty>
+          <Empty title="Nenhum catálogo ainda">O robô baixa os catálogos publicados nos sites e os que chegam no e-mail. Você também pode enviar um PDF ou planilha.</Empty>
         ) : (
           <Table head={<tr><th>Arquivo</th><th>Fornecedor</th><th>Situação</th><th className="text-right">Itens</th><th>Recebido</th><th /></tr>}>
             {data.map((c) => (
@@ -285,7 +293,7 @@ function Catalogos({ verItens }: { verItens: (id: string) => void }) {
                 <td><button onClick={() => abrir(c)} className="text-left font-medium hover:underline">{c.nome_original ?? c.arquivo_path.split('/').pop()}</button><div className="text-xs text-muted">{c.origem === 'site' ? <>baixado do site{c.url_origem && <> · <a href={c.url_origem} target="_blank" rel="noreferrer" className="underline">origem</a></>}</> : c.origem === 'email' ? 'veio por e-mail' : c.origem}</div></td>
                 <td>{c.garimpo_prospect?.nome ?? <span className="text-muted">—</span>}</td>
                 <td>
-                  {c.status === 'lido' ? <Badge tone="good">lido</Badge> : c.status === 'erro' ? <span title={c.erro ?? ''}><Badge tone="bad">erro na leitura</Badge></span> : <Badge>aguardando leitura</Badge>}
+                  {c.status === 'lido' ? <Badge tone="good">lido</Badge> : c.status === 'erro' ? <span title={c.erro ?? ''}><Badge tone="bad">erro na leitura</Badge></span> : c.status === 'lendo' ? <Badge tone="led">lendo</Badge> : <Badge>na fila</Badge>}
                 </td>
                 <td className="num text-right">{c.total_itens ?? '—'}</td>
                 <td className="whitespace-nowrap">{dataBR(c.recebido_em)}</td>
@@ -405,7 +413,7 @@ function Fornecedores({ config, verMensagens }: { config: GarimpoConfig; verMens
       <Panel>
         {carregando ? <Loading /> : !vis.length ? (
           <Empty title={data?.length ? 'Nenhum fornecedor neste filtro' : 'Nenhum fornecedor ainda'}>
-            Cadastre os que você conhece (indicação, feira, Instagram). A busca automática na web é feita pelo worker (<code>garimpo nuvem descobrir</code>).
+            Com o piloto automático ligado, o robô busca fornecedores na web todo dia. Você também pode cadastrar os que conhece (indicação, feira, Instagram).
           </Empty>
         ) : (
           <Table head={<tr><th>Fornecedor</th><th>Contato</th><th>Situação</th><th className="text-right">Pontos</th></tr>}>
@@ -463,7 +471,7 @@ function Fornecedores({ config, verMensagens }: { config: GarimpoConfig; verMens
 /* ====================================================================== */
 const STATUS_MSG: Record<StatusMensagem, { nome: string; tom: 'neutral' | 'good' | 'bad' | 'warn' | 'led' }> = {
   pendente: { nome: 'Para revisar', tom: 'warn' },
-  aprovado: { nome: 'Na fila do worker', tom: 'led' },
+  aprovado: { nome: 'Na fila de envio', tom: 'led' },
   enviado: { nome: 'Enviada', tom: 'good' },
   respondido: { nome: 'Respondida', tom: 'good' },
   falhou: { nome: 'Falhou', tom: 'bad' },
@@ -502,7 +510,7 @@ function Mensagens() {
   }
   async function aprovar(m: Mensagem) {
     if (ed && !(await salvarTexto(m))) return
-    if (await mudar(m, 'aprovado')) { toast('Aprovada. O worker envia na próxima rodada.'); setEd(null); recarregar() }
+    if (await mudar(m, 'aprovado')) { toast('Aprovada. Sai pelo seu Gmail em até 10 minutos.'); setEd(null); recarregar() }
   }
   async function cancelar(m: Mensagem) {
     if (await mudar(m, 'cancelado')) { setEd(null); recarregar() }
@@ -562,7 +570,7 @@ function Mensagens() {
         )}
       </Panel>
       <p className="text-xs text-muted">
-        E-mails aprovados são enviados pelo worker, com intervalo entre um e outro. “Abrir no WhatsApp” abre a conversa no seu aparelho com o texto pronto: é só tocar em enviar.
+        E-mails aprovados saem pelo seu Gmail, com intervalo entre um e outro. Os de WhatsApp ficam aqui: peça ao Claude para mandar pelo seu WhatsApp Web, ou toque em “Abrir no WhatsApp”.
       </p>
 
       <Modal open={!!ed} onClose={() => setEd(null)} title={ed?.garimpo_prospect?.nome ?? 'Mensagem'} wide
@@ -646,9 +654,9 @@ function Ajustes({ config, carregando, recarregar }: { config: GarimpoConfig; ca
         <Panel title="Piloto automático">
           <div className="flex flex-col gap-4 p-4">
             <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" className="mt-0.5" checked={f.piloto} disabled={!podeEditar} onChange={(e) => setF({ ...f, piloto: e.target.checked })} />
-              <span><b>Ligado</b><br /><span className="text-muted">Todo dia o robô busca fornecedores na web, baixa os catálogos publicados nos sites, lê os e-mails recebidos, lê os catálogos e cota no ML.</span></span></label>
+              <span><b>Ligado</b><br /><span className="text-muted">A cada 10 minutos, das 7h às 22h, o robô busca fornecedores na web, baixa os catálogos publicados nos sites, pede aos outros, lê o seu Gmail, lê os catálogos com o Claude e cota no ML.</span></span></label>
             <label className="flex items-start gap-2.5 text-sm"><input type="checkbox" className="mt-0.5" checked={f.envio} disabled={!podeEditar || !f.piloto} onChange={(e) => setF({ ...f, envio: e.target.checked })} />
-              <span><b>Enviar pedidos e lembretes sozinho</b><br /><span className="text-muted">Desligado, os pedidos ficam na aba Mensagens para você aprovar. WhatsApp só vai sozinho com a API oficial; sem ela, fica pronto para um toque.</span></span></label>
+              <span><b>Enviar e-mails sozinho</b><br /><span className="text-muted">Desligado, os pedidos e lembretes por e-mail esperam sua aprovação na aba Mensagens. Os de WhatsApp sempre ficam na fila.</span></span></label>
             <div className="grid gap-4 sm:grid-cols-4">
               <Field label="Envios por dia"><NumInput value={f.limite} disabled={!podeEditar} onChange={(v) => setF({ ...f, limite: v })} /></Field>
               <Field label="Buscas por dia"><NumInput value={f.buscas} disabled={!podeEditar} onChange={(v) => setF({ ...f, buscas: v })} /></Field>
@@ -657,6 +665,7 @@ function Ajustes({ config, carregando, recarregar }: { config: GarimpoConfig; ca
             </div>
           </div>
         </Panel>
+        <EmailRobo />
         <Panel title="Análise">
           <div className="grid gap-4 p-4 sm:grid-cols-3">
             <Field label="Margem alvo (%)"><NumInput value={f.margem} disabled={!podeEditar} onChange={(v) => setF({ ...f, margem: v })} /></Field>
@@ -682,5 +691,53 @@ function Ajustes({ config, carregando, recarregar }: { config: GarimpoConfig; ca
         {podeEditar && <Button variant="primary" className="self-end" onClick={salvar}><Pickaxe size={16} /> Salvar ajustes</Button>}
       </div>
     </div>
+  )
+}
+
+/** Gmail usado pelo robô: a senha de app fica criptografada no Vault do Supabase. */
+function EmailRobo() {
+  const toast = useToast()
+  const { isAdmin } = useAuth()
+  const cfg = useLoad<{ email_usuario: string | null } | null>(() => supabase.from('garimpo_config').select('email_usuario').maybeSingle(), [])
+  const ok = useLoad<boolean>(() => supabase.rpc('garimpo_email_configurado'), [])
+  const [usuario, setUsuario] = useState<string | null>(null)
+  const [senha, setSenha] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const atual = usuario ?? cfg.data?.email_usuario ?? ''
+  async function salvar() {
+    setErr(null)
+    if (!emailValido(atual)) return setErr('Informe o Gmail.')
+    if (!ok.data && senha.replace(/\s/g, '').length < 16) return setErr('A senha de app do Google tem 16 letras.')
+    const { error } = await supabase.rpc('garimpo_salvar_email', { p_usuario: atual, p_senha: senha })
+    if (error) return setErr(erroMsg(error))
+    setSenha(''); toast('E-mail do robô salvo.'); cfg.recarregar(); ok.recarregar()
+  }
+  async function remover() {
+    const { error } = await supabase.rpc('garimpo_remover_email')
+    if (error) return setErr(erroMsg(error))
+    setUsuario(''); toast('E-mail do robô removido.'); cfg.recarregar(); ok.recarregar()
+  }
+  return (
+    <Panel title="E-mail do robô (Gmail)" actions={ok.data ? <Badge tone="good">configurado</Badge> : <Badge tone="warn">falta configurar</Badge>}>
+      <div className="flex flex-col gap-3 p-4 text-sm">
+        <p className="text-muted">
+          É por ele que saem os pedidos de catálogo e é nele que o robô lê as respostas. Use uma senha de app do Google
+          (Conta Google → Segurança → Verificação em duas etapas → Senhas de app), não a sua senha normal.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Gmail"><Input type="email" value={atual} disabled={!isAdmin} onChange={(e) => setUsuario(e.target.value)} placeholder="compras@gmail.com" /></Field>
+          <Field label="Senha de app" hint={ok.data ? 'Deixe em branco para manter a atual.' : undefined}>
+            <Input type="password" autoComplete="new-password" value={senha} disabled={!isAdmin} onChange={(e) => setSenha(e.target.value)} placeholder={ok.data ? '••••••••••••••••' : 'abcd efgh ijkl mnop'} />
+          </Field>
+        </div>
+        <ErrorBox msg={err} />
+        {isAdmin ? (
+          <div className="flex justify-end gap-2">
+            {ok.data && <Button variant="ghost" className="text-bad hover:text-bad" onClick={remover}>Remover</Button>}
+            <Button onClick={salvar}>Salvar e-mail</Button>
+          </div>
+        ) : <p className="text-xs text-muted">Só o dono da empresa altera o e-mail do robô.</p>}
+      </div>
+    </Panel>
   )
 }

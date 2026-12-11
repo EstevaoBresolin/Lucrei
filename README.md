@@ -19,11 +19,19 @@ Cada empresa liga só os módulos que usa (Configurações → Empresa → Módu
 
 ## Garimpo de fornecedores (módulo `garimpo`)
 
-Tela `/garimpo`: fornecedores novos, pedidos de catálogo com aprovação, upload de catálogos e a margem
-de cada item no Mercado Livre (view `garimpo_oportunidade`, com as taxas do canal ML da empresa).
-Banco: `supabase/14_garimpo.sql`. Cotação: edge function `garimpo-cotar` (usa a conta ML conectada).
-A leitura dos PDFs, a busca de fornecedores na web e o envio dos e-mails aprovados ficam no worker
-Python `garimpo` (`garimpo nuvem rodar`), que grava neste mesmo banco com a service_role.
+Tela `/garimpo`: oportunidades (margem de cada item no ML), catálogos, fornecedores, mensagens e ajustes.
+Banco: `supabase/14_garimpo.sql`.
+
+O **robô** é a edge function `garimpo-robo`, chamada pelo pg_cron a cada 10 minutos das 7h às 22h
+(job `garimpo-robo`, autenticado pelo segredo `garimpo_cron_token` do Vault). Para cada empresa com o
+piloto automático ligado ele: busca fornecedores (Brave), baixa catálogos publicados nos sites, pede
+catálogo por e-mail (Gmail do lojista, SMTP 465), manda um lembrete a quem não respondeu, lê o Gmail
+(IMAP) atrás de catálogos, manda os catálogos para o Claude ler (Message Batches), cota no ML
+(`garimpo-cotar`) e soma tudo no resumo do dia (`garimpo_rodada`). Pedidos por WhatsApp ficam na fila
+para envio manual. A senha de app do Gmail de cada empresa fica no Vault (`garimpo_salvar_email`).
+
+Segredos das Edge Functions: `BRAVE_KEY` (busca na web) e `ANTHROPIC_API_KEY` (leitura de catálogos);
+opcional `GARIMPO_MODELO`. O worker Python em `worker/garimpo` é opcional (uso local).
 
 ## Banco de dados
 

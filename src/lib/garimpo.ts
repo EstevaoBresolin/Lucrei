@@ -16,7 +16,7 @@ export type Mensagem = {
 }
 export type Catalogo = {
   id: string; prospect_id: string | null; arquivo_path: string; nome_original: string | null; origem: string; url_origem: string | null
-  status: 'pendente' | 'lido' | 'erro'; metodo: string | null; erro: string | null; total_itens: number | null; recebido_em: string
+  status: 'pendente' | 'lendo' | 'lido' | 'erro'; metodo: string | null; erro: string | null; total_itens: number | null; recebido_em: string
   garimpo_prospect: { nome: string } | null
 }
 export type Oportunidade = {
