@@ -1,0 +1,91 @@
+# Copie para config.toml e preencha. Segredos ficam no .env (veja .env.example).
+
+[empresa]
+razao_social = "Sua Empresa LTDA"
+nome_fantasia = "Sua Loja"
+cnpj = "00.000.000/0001-00"
+contato_nome = "Estevão"
+email = "compras@sualoja.com.br"
+whatsapp = "+55 11 90000-0000"
+cidade = "Sua cidade - UF"
+canais_venda = "Mercado Livre e Shopee"
+
+[supabase]
+# Para `garimpo nuvem ...`: grava no Supabase do Apura em vez do SQLite local.
+# A service role vai no .env (SUPABASE_SERVICE_ROLE_KEY): use a chave service_role (JWT, começa com "eyJ"),
+# porque a função garimpo-cotar verifica JWT. Nunca coloque essa chave no front.
+url = "https://tsrayceuysteuhbnzxih.supabase.co"
+empresa_id = ""          # id da empresa no Apura (tabela empresa)
+
+[margem]
+# Usado só no modo local (SQLite). No modo nuvem, a margem vem das taxas do canal ML da empresa no Apura.
+taxa_ml = 0.11          # comissão do ML
+tarifa_fixa = 6.0       # cobrada por unidade abaixo do limite
+limite_tarifa = 79.0    # a partir deste preço não há tarifa fixa, mas há frete
+frete_acima = 22.0      # frete médio que você banca acima do limite
+margem_alvo = 0.20      # 20%
+dias_validade_cotacao = 7
+
+[busca]
+# "serpapi" ou "brave". A chave vai no .env (SERPAPI_KEY ou BRAVE_KEY).
+provider = "serpapi"
+resultados_por_consulta = 10
+# domínios que nunca são fornecedores
+ignorar_dominios = [
+  "mercadolivre.com.br", "mercadolibre.com", "shopee.com.br", "amazon.com.br",
+  "magazineluiza.com.br", "americanas.com.br", "casasbahia.com.br", "aliexpress.com",
+  "facebook.com", "instagram.com", "youtube.com", "tiktok.com", "reclameaqui.com.br",
+  "wikipedia.org", "cnpja.com", "econodata.com.br", "jusbrasil.com.br",
+]
+
+[nichos.brinquedos_selo]
+descricao = "Importadoras e atacados de brinquedos com selo Inmetro"
+consultas = [
+  "atacado brinquedos importados lojista CNPJ",
+  "importadora de brinquedos atacado revenda",
+  "distribuidora de brinquedos atacado São Paulo lojista",
+  "atacado brinquedos Pari São Paulo",
+  "atacado brinquedos 25 de março importadora",
+  "brinquedos atacado Brás revenda online",
+  "importadora brinquedos certificado Inmetro venda para lojistas",
+  "seja revendedor brinquedos cadastro lojista",
+]
+
+[nichos.pelucias]
+descricao = "Fábricas e atacados de pelúcia"
+consultas = [
+  "fábrica de pelúcias atacado lojista",
+  "pelúcia atacado revenda CNPJ",
+  "distribuidora de pelúcias atacado",
+  "pelúcias importadas atacado São Paulo",
+  "fabricante pelúcia selo Inmetro venda atacado",
+  "pelúcia capivara atacado",
+]
+
+[email]
+habilitado = true
+smtp_host = "smtp.gmail.com"
+smtp_port = 587
+imap_host = "imap.gmail.com"
+usuario = "compras@sualoja.com.br"   # senha de app no .env (EMAIL_SENHA)
+pasta_imap = "INBOX"
+
+[whatsapp]
+# "link": gera links wa.me com a mensagem pronta (você toca e envia do celular).
+# "cloud_api": envia pela API oficial da Meta (precisa de template aprovado).
+modo = "link"
+api_versao = "v21.0"
+phone_number_id = ""
+template_nome = "pedido_catalogo"
+template_idioma = "pt_BR"
+
+[mercadolivre]
+client_id = ""            # client_secret no .env (ML_CLIENT_SECRET)
+redirect_uri = "https://localhost/callback"
+resultados_por_busca = 20
+score_minimo_match = 62   # 0-100, semelhança entre nome do catálogo e título do anúncio
+
+[llm]
+# Usado só quando o leitor heurístico não consegue ler um catálogo.
+habilitado = false
+modelo = "claude-sonnet-5-5"   # ANTHROPIC_API_KEY no .env

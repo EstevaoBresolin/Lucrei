@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
 export type Papel = 'dono' | 'operador' | 'leitura'
-export type Modulo = 'compras' | 'financas' | 'mercado_livre' | 'clientes' | 'fornecedores' | 'kits' | 'producao'
+export type Modulo = 'compras' | 'financas' | 'mercado_livre' | 'clientes' | 'fornecedores' | 'kits' | 'producao' | 'garimpo'
 export type TipoNegocio = 'revenda' | 'fabricacao' | 'misto'
 export type Empresa = {
   id: string; nome: string; tipo_negocio: TipoNegocio; modulos: Partial<Record<Modulo, boolean>>

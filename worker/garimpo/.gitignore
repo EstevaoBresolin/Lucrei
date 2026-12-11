@@ -1,0 +1,7 @@
+.env
+config.toml
+data/
+.venv/
+__pycache__/
+*.egg-info/
+tests/fixtures/*.pdf

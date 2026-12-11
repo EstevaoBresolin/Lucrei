@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LayoutDashboard, ShoppingCart, Boxes, Package, Hammer, Truck, Settings, LogOut, Plus, Wallet, Users, MoreHorizontal, Layers, UserCircle, Landmark, CreditCard, ShieldCheck, PackageCheck } from 'lucide-react'
+import { LayoutDashboard, ShoppingCart, Boxes, Package, Hammer, Truck, Settings, LogOut, Plus, Wallet, Users, MoreHorizontal, Layers, UserCircle, Landmark, CreditCard, ShieldCheck, PackageCheck, Pickaxe } from 'lucide-react'
 import MinhaConta from './MinhaConta'
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
@@ -18,6 +18,7 @@ const nav: Item[] = [
   { to: '/insumos', label: 'Insumos', icon: Layers, modulo: 'producao' },
   { to: '/compras', label: 'Compras', icon: Truck, modulo: 'compras' },
   { to: '/cadastros', label: 'Clientes e fornecedores', icon: Users, modulo: ['clientes', 'fornecedores'] },
+  { to: '/garimpo', label: 'Garimpo', icon: Pickaxe, modulo: 'garimpo' },
   { to: '/financas', label: 'Finanças', icon: Landmark, admin: true, modulo: 'financas' },
   { to: '/financeiro', label: 'Despesas', icon: Wallet, admin: true, modulo: 'financas' },
   { to: '/config', label: 'Configurações', icon: Settings, admin: true },

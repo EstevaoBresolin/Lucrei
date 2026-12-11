@@ -1,0 +1,28 @@
+[project]
+name = "garimpo"
+version = "0.1.0"
+description = "Pipeline para achar fornecedores, pedir catálogos, ler preços e comparar com o Mercado Livre"
+requires-python = ">=3.11"
+dependencies = [
+  "typer>=0.12",
+  "httpx>=0.27",
+  "pdfplumber>=0.11",
+  "openpyxl>=3.1",
+  "rapidfuzz>=3.9",
+  "beautifulsoup4>=4.12",
+]
+
+[project.optional-dependencies]
+llm = ["anthropic>=0.40"]
+webhook = ["fastapi>=0.115", "uvicorn>=0.30"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+garimpo = "garimpo.cli:app"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["garimpo*"]

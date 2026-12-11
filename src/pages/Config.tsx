@@ -152,6 +152,7 @@ const MODULOS: { id: Modulo; nome: string; texto: string }[] = [
   { id: 'mercado_livre', nome: 'Mercado Livre', texto: 'Vendas automáticas, anúncios e avisos de perguntas.' },
   { id: 'clientes', nome: 'Clientes', texto: 'Cadastro de clientes para venda direta.' },
   { id: 'fornecedores', nome: 'Fornecedores', texto: 'Cadastro de fornecedores para compras.' },
+  { id: 'garimpo', nome: 'Garimpo de fornecedores', texto: 'Pedir catálogos a fornecedores novos e ver a margem de cada item no Mercado Livre.' },
 ]
 
 function Empresa() {

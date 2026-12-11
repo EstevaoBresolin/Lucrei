@@ -17,6 +17,14 @@ Cada empresa liga só os módulos que usa (Configurações → Empresa → Módu
   Cada empresa conecta a própria conta; o webhook direciona pelo `user_id` do vendedor.
   Uma conta do ML só pode estar em uma empresa.
 
+## Garimpo de fornecedores (módulo `garimpo`)
+
+Tela `/garimpo`: fornecedores novos, pedidos de catálogo com aprovação, upload de catálogos e a margem
+de cada item no Mercado Livre (view `garimpo_oportunidade`, com as taxas do canal ML da empresa).
+Banco: `supabase/14_garimpo.sql`. Cotação: edge function `garimpo-cotar` (usa a conta ML conectada).
+A leitura dos PDFs, a busca de fornecedores na web e o envio dos e-mails aprovados ficam no worker
+Python `garimpo` (`garimpo nuvem rodar`), que grava neste mesmo banco com a service_role.
+
 ## Banco de dados
 
 Rode em ordem no SQL Editor de um projeto Supabase novo:
@@ -26,6 +34,7 @@ Rode em ordem no SQL Editor de um projeto Supabase novo:
 3. `supabase/03_funcoes.sql` – regras (vendas, compras, produção, kits, finanças, cadastro de empresa)
 4. `supabase/04_ml_rls.sql` – Mercado Livre, importação de anúncios, RLS e permissões
 5. `supabase/05_exclusoes.sql` – funções de exclusão
+6. Depois, os demais arquivos numerados em ordem (até `14_garimpo.sql`)
 
 `supabase/teste_isolamento.sql` cria duas empresas e confere que uma não enxerga nem altera a outra
 (rodar num banco de teste).

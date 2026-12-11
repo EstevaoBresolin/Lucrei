@@ -19,6 +19,7 @@ import Config from './pages/Config'
 import Assinatura from './pages/Assinatura'
 import Admin from './pages/Admin'
 import Envios from './pages/Envios'
+import Garimpo from './pages/Garimpo'
 import Landing from './pages/Landing'
 import { Privacidade, Termos } from './pages/Termos'
 import { AceitarTermos, Convite, CriarEmpresa, conviteGuardado } from './pages/Onboarding'
@@ -59,6 +60,7 @@ export default function App() {
         {modulo('producao') && <Route path="producao" element={<Producao />} />}
         {modulo('compras') && <Route path="compras" element={<Compras />} />}
         {(modulo('clientes') || modulo('fornecedores')) && <Route path="cadastros" element={<Cadastros />} />}
+        {modulo('garimpo') && <Route path="garimpo" element={<Garimpo />} />}
         {ehDono && modulo('financas') && <Route path="financeiro" element={<Financeiro />} />}
         {ehDono && modulo('financas') && <Route path="financas" element={<Financas />} />}
         {ehDono && <Route path="config" element={<Config />} />}
